@@ -1,4 +1,6 @@
-const CACHE_NAME = 'tecdea-steamakers-users-pwa-v1';
+const CACHE_VERSION = 'v1';
+const CACHE_NAME = `tecdea-steamakers-users-pwa-${CACHE_VERSION}`;
+
 
 // Recursos locales (bajo /steamakers/) y externos (CDN) a almacenar en caché
 const ASSETS_TO_CACHE = [
@@ -72,4 +74,16 @@ self.addEventListener('fetch', (event) => {
       return cachedResponse || fetchPromise;
     })
   );
+});
+
+// Responde con la versión actual del Service Worker cuando la app lo solicita
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'GET_VERSION') {
+    const payload = { type: 'SW_VERSION', version: CACHE_VERSION };
+    if (event.ports && event.ports[0]) {
+      event.ports[0].postMessage(payload);
+    } else if (event.source) {
+      event.source.postMessage(payload);
+    }
+  }
 });
