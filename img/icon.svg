@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#3730a3"/>
+    </linearGradient>
+  </defs>
+  <!-- Fondo redondeado -->
+  <rect width="512" height="512" rx="112" fill="url(#bg-grad)"/>
+  <!-- Bloques estilo STEAMakersBlocks -->
+  <g fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="116" y="116" width="120" height="120" rx="24" fill="#ffffff" fill-opacity="0.15"/>
+    <rect x="276" y="116" width="120" height="120" rx="24"/>
+    <rect x="116" y="276" width="120" height="120" rx="24"/>
+    <rect x="276" y="276" width="120" height="120" rx="24" fill="#34d399" stroke="#34d399"/>
+  </g>
+  <!-- Marca de verificación en el bloque activo -->
+  <path d="M312 336 l18 18 l36 -36" fill="none" stroke="#1e1b4b" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
