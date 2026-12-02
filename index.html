@@ -63,7 +63,7 @@
                     <h1 class="text-base sm:text-xl font-bold text-slate-900 tracking-tight truncate">Generador STEAMakersBlocks</h1>
                     <div class="flex items-center gap-1.5 flex-wrap">
                         <p class="text-[11px] sm:text-xs text-slate-500 font-medium truncate">Usuarios Mantenidos · <span class="text-indigo-600 font-semibold">.iesvilladiego</span></p>
-                        <span id="sw-version-chip" class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 shrink-0" title="Versión activa del Service Worker">sw ...</span>
+                        <span id="sw-version-chip" class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 shrink-0" title="Versión activa del Service Worker">v...</span>
                     </div>
                 </div>
             </div>
@@ -814,7 +814,8 @@
             const channel = new MessageChannel();
             channel.port1.onmessage = (event) => {
                 if (event.data && event.data.type === 'SW_VERSION' && swVersionChip) {
-                    swVersionChip.textContent = event.data.version;
+                    const rawVer = String(event.data.version || '').trim();
+                    swVersionChip.textContent = rawVer.startsWith('v') ? rawVer : `v${rawVer}`;
                 }
             };
             worker.postMessage({ type: 'GET_VERSION' }, [channel.port2]);
