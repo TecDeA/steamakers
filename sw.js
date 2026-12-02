@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'v1.2';
-const CACHE_NAME = `tecdea-steamakers-users-pwa-${CACHE_VERSION}`;
+const CACHE_VERSION = '1.2';
+const CACHE_NAME = `tecdea-steamakers-users-pwa-v${CACHE_VERSION}`;
 
 
 // Recursos locales (bajo /steamakers/) y externos (CDN) a almacenar en caché
