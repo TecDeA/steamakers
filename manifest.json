@@ -1,0 +1,22 @@
+{
+  "id": "/steamakers/",
+  "name": "Generador de Usuarios STEAMakersBlocks - IES Villadiego",
+  "short_name": "STEAMakers Users",
+  "description": "Herramienta docente para generar usuarios mantenidos y claves de STEAMakersBlocks (.iesvilladiego) a partir de listados de alumnado.",
+  "start_url": "/steamakers/index.html",
+  "scope": "/steamakers/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "lang": "es-ES",
+  "categories": ["education", "utilities", "productivity"],
+  "icons": [
+    {
+      "src": "/steamakers/img/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
