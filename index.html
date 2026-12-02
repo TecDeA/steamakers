@@ -112,7 +112,7 @@
                         autocomplete="off"
                         autocorrect="off"
                         spellcheck="false"
-                        placeholder="Pega aquí los nombres de tus alumnos (uno por línea)...&#10;&#10;Ejemplo:&#10;García López, María&#10;Juan Carlos Pérez Rodríguez&#10;De la Cruz Martín, Ana"
+                        placeholder="Pega aquí los nombres de tus alumnos (uno por línea)...&#10;&#10;Ejemplo:&#10;García López, María&#10;Juan Carlos Pérez Rodríguez&#10;Antonio Del Moral Martínez"
                         class="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-3.5 text-base sm:text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none transition-all resize-y font-mono leading-relaxed"
                     ></textarea>
                 </div>
@@ -121,11 +121,11 @@
                 <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 flex flex-col gap-3">
                     <label class="flex items-center gap-3 cursor-pointer select-none min-h-[28px]">
                         <input type="checkbox" id="opt-avoid-duplicates" checked class="w-5 h-5 sm:w-4 sm:h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 shrink-0">
-                        <span class="text-xs sm:text-xs font-medium text-slate-700">Evitar usuarios duplicados (añadir número)</span>
+                        <span class="text-xs font-medium text-slate-700">Evitar usuarios duplicados (añadir número)</span>
                     </label>
                     <label class="flex items-center gap-3 cursor-pointer select-none min-h-[28px]">
                         <input type="checkbox" id="opt-ignore-particles" class="w-5 h-5 sm:w-4 sm:h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 shrink-0">
-                        <span class="text-xs sm:text-xs font-medium text-slate-700">Ignorar partículas (de, del, la, los, y...)</span>
+                        <span class="text-xs font-medium text-slate-700">Ignorar partículas (de, del, la, los, y...)</span>
                     </label>
                 </div>
 
@@ -248,6 +248,7 @@
         const btnCopyTable = document.getElementById('btn-copy-table');
         const btnExportCsv = document.getElementById('btn-export-csv');
         const btnShareList = document.getElementById('btn-share-list');
+        const btnInstallPwa = document.getElementById('btn-install-pwa');
         const tbody = document.getElementById('results-tbody');
         const cardsContainer = document.getElementById('results-cards');
         const badgeCount = document.getElementById('badge-count');
@@ -263,7 +264,167 @@
         // Estado global de datos generados y posición de columna Nombre ('left' | 'right')
         let generatedData = [];
         let nameColumnPosition = 'left';
-// ... existing code ... -->
+
+        // Partículas habituales en apellidos españoles
+        const PARTICLES = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'san', 'santa']);
+
+        /**
+         * Normaliza y limpia un texto para formar parte del usuario:
+         * - Convierte a minúsculas
+         * - Elimina tildes y diéresis (á -> a, ü -> u)
+         * - Convierte ñ -> n
+         * - Elimina caracteres no alfabéticos
+         */
+        function cleanTextForUsername(str) {
+            if (!str) return '';
+            return str
+                .toLowerCase()
+                .replace(/ñ/g, 'n')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z]/g, '');
+        }
+
+        /**
+         * Agrupa partículas junto al apellido al que acompañan (ej: ["Del", "Moral", "Martínez"] -> ["Del Moral", "Martínez"])
+         */
+        function groupCompoundSurnames(words) {
+            const grouped = [];
+            let buffer = [];
+            for (let i = 0; i < words.length; i++) {
+                const w = words[i];
+                const cleanLower = w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                if (PARTICLES.has(cleanLower) && i < words.length - 1) {
+                    buffer.push(w);
+                } else {
+                    buffer.push(w);
+                    grouped.push(buffer.join(' '));
+                    buffer = [];
+                }
+            }
+            if (buffer.length > 0) {
+                if (grouped.length > 0) {
+                    grouped[grouped.length - 1] += ' ' + buffer.join(' ');
+                } else {
+                    grouped.push(buffer.join(' '));
+                }
+            }
+            return grouped;
+        }
+
+        /**
+         * Extrae nombre, apellido1 y apellido2 a partir de una línea en cualquiera de los dos formatos:
+         * 1) "Apellido1 Apellido2, Nombre"
+         * 2) "Nombre Apellido1 Apellido2"
+         */
+        function parseStudentLine(rawLine, ignoreParticles) {
+            const cleanedLine = rawLine.replace(/\s+/g, ' ').trim();
+            if (!cleanedLine) return null;
+
+            let nombrePart = '';
+            let apellido1Part = '';
+            let apellido2Part = '';
+
+            if (cleanedLine.includes(',')) {
+                // Formato: "Apellido1 Apellido2, Nombre"
+                const parts = cleanedLine.split(',');
+                const surnamesRaw = parts[0].trim();
+                nombrePart = parts.slice(1).join(' ').trim();
+
+                let surnameTokens = surnamesRaw.split(' ').filter(Boolean);
+                if (ignoreParticles) {
+                    surnameTokens = surnameTokens.filter(t => !PARTICLES.has(t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+                } else {
+                    surnameTokens = groupCompoundSurnames(surnameTokens);
+                }
+
+                apellido1Part = surnameTokens[0] || '';
+                apellido2Part = surnameTokens[1] || '';
+            } else {
+                // Formato: "Nombre Apellido1 Apellido2"
+                let tokens = cleanedLine.split(' ').filter(Boolean);
+
+                if (ignoreParticles) {
+                    tokens = tokens.filter(t => !PARTICLES.has(t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+                } else {
+                    tokens = groupCompoundSurnames(tokens);
+                }
+
+                if (tokens.length === 1) {
+                    nombrePart = tokens[0];
+                } else if (tokens.length === 2) {
+                    nombrePart = tokens[0];
+                    apellido1Part = tokens[1];
+                } else {
+                    // Los dos últimos bloques agrupados corresponden a Apellido1 y Apellido2; el resto es Nombre (simple o compuesto)
+                    apellido2Part = tokens[tokens.length - 1];
+                    apellido1Part = tokens[tokens.length - 2];
+                    nombrePart = tokens.slice(0, tokens.length - 2).join(' ');
+                }
+            }
+
+            const cNombre = cleanTextForUsername(nombrePart).slice(0, 2);
+            const cAp1 = cleanTextForUsername(apellido1Part).slice(0, 2);
+            const cAp2 = cleanTextForUsername(apellido2Part).slice(0, 2);
+
+            const baseUser = `${cNombre}${cAp1}${cAp2}`;
+            if (!baseUser) return null;
+
+            return {
+                nombreOriginal: cleanedLine,
+                baseUser
+            };
+        }
+
+        /**
+         * Procesa todo el texto introducido en el textarea y genera el listado de usuarios y claves
+         */
+        function processStudents() {
+            const rawText = inputArea.value;
+            const lines = rawText.split(/\r?\n/);
+            const avoidDuplicates = optAvoidDuplicates.checked;
+            const ignoreParticles = optIgnoreParticles.checked;
+
+            const results = [];
+            const seenCounts = new Map();
+
+            for (const line of lines) {
+                const parsed = parseStudentLine(line, ignoreParticles);
+                if (!parsed) continue;
+
+                let finalBaseUser = parsed.baseUser;
+
+                if (avoidDuplicates) {
+                    const count = seenCounts.get(finalBaseUser) || 0;
+                    seenCounts.set(finalBaseUser, count + 1);
+                    if (count > 0) {
+                        finalBaseUser = `${finalBaseUser}${count + 1}`;
+                    }
+                }
+
+                results.push({
+                    nombre: parsed.nombreOriginal,
+                    usuario: `${finalBaseUser}.iesvilladiego`,
+                    clave: finalBaseUser
+                });
+            }
+
+            generatedData = results;
+            renderTable();
+        }
+
+        /**
+         * Escapa caracteres HTML peligrosos para evitar inyección al renderizar
+         */
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        /**
+         * Renderiza la tabla (escritorio) y las tarjetas (móvil) con los resultados
+         */
         function renderTable() {
             badgeCount.textContent = generatedData.length;
 
@@ -428,7 +589,116 @@
             cardsContainer.innerHTML = cardsHtml;
             lucide.createIcons();
         }
-// ... existing code ... -->
+
+        /**
+         * Copia texto al portapapeles de forma compatible con iframes y navegadores modernos
+         */
+        function copyTextToClipboard(text, successMessage) {
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            textArea.style.top = '0';
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showToast(successMessage);
+                } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(() => showToast(successMessage));
+                }
+            } catch (err) {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(() => showToast(successMessage));
+                }
+            } finally {
+                document.body.removeChild(textArea);
+            }
+        }
+
+        /**
+         * Copia un campo individual ('nombre', 'usuario' o 'clave')
+         */
+        function copyField(index, field) {
+            const item = generatedData[index];
+            if (!item) return;
+
+            if (field === 'nombre') {
+                copyTextToClipboard(item.nombre, `Nombre copiado: ${item.nombre}`);
+            } else if (field === 'usuario') {
+                copyTextToClipboard(item.usuario, `Usuario copiado: ${item.usuario}`);
+            } else if (field === 'clave') {
+                copyTextToClipboard(item.clave, `Clave copiada: ${item.clave}`);
+            }
+        }
+
+        /**
+         * Copia una fila completa en formato tabulado (TSV) respetando el orden de columnas visible
+         */
+        function copyRow(index) {
+            const item = generatedData[index];
+            if (!item) return;
+            const rowText = nameColumnPosition === 'left'
+                ? `${item.nombre}\t${item.usuario}\t${item.clave}`
+                : `${item.usuario}\t${item.clave}\t${item.nombre}`;
+            copyTextToClipboard(rowText, `Fila copiada: ${item.nombre}`);
+        }
+
+        /**
+         * Copia toda la tabla con cabeceras en formato TSV listo para pegar directamente en Google Sheets / Excel
+         */
+        function copyAllForSheets() {
+            if (generatedData.length === 0) return;
+
+            const header = nameColumnPosition === 'left'
+                ? 'Nombre del alumno\tUsuario gestionado\tUsuario y Clave'
+                : 'Usuario gestionado\tUsuario y Clave\tNombre del alumno';
+
+            const rows = generatedData.map(item =>
+                nameColumnPosition === 'left'
+                    ? `${item.nombre}\t${item.usuario}\t${item.clave}`
+                    : `${item.usuario}\t${item.clave}\t${item.nombre}`
+            );
+
+            copyTextToClipboard([header, ...rows].join('\n'), `Copiados ${generatedData.length} alumnos para Google Sheets`);
+        }
+
+        /**
+         * Descarga los resultados en formato CSV (separado por punto y coma para compatibilidad directa con Excel en español)
+         */
+        function exportToCsv() {
+            if (generatedData.length === 0) return;
+
+            const escapeCsv = (val) => `"${String(val).replace(/"/g, '""')}"`;
+
+            const header = nameColumnPosition === 'left'
+                ? ['Nombre del alumno', 'Usuario gestionado', 'Usuario y Clave']
+                : ['Usuario gestionado', 'Usuario y Clave', 'Nombre del alumno'];
+
+            const rows = generatedData.map(item =>
+                nameColumnPosition === 'left'
+                    ? [escapeCsv(item.nombre), escapeCsv(item.usuario), escapeCsv(item.clave)].join(';')
+                    : [escapeCsv(item.usuario), escapeCsv(item.clave), escapeCsv(item.nombre)].join(';')
+            );
+
+            const csvContent = '\uFEFF' + [header.map(escapeCsv).join(';'), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', 'usuarios_steamakersblocks_iesvilladiego.csv');
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('Archivo CSV descargado');
+        }
+
         /**
          * Muestra notificación flotante
          */
@@ -445,10 +715,10 @@
             }, 2800);
         }
 
-        // Eventos
+        // Eventos principales
         btnGenerate.addEventListener('click', processStudents);
-        
-        // Atajo de teclado multiplataforma (Ctrl+Enter o Cmd+Enter) para generar y enfocar resultados
+
+        // Atajo de teclado multiplataforma (Ctrl+Enter o Cmd+Enter)
         inputArea.addEventListener('keydown', (e) => {
             if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                 e.preventDefault();
@@ -459,7 +729,33 @@
 
         // Generación en tiempo real al pegar o escribir
         inputArea.addEventListener('input', processStudents);
-// ... existing code ... -->
+        optAvoidDuplicates.addEventListener('change', processStudents);
+        optIgnoreParticles.addEventListener('change', processStudents);
+
+        // Limpiar lista
+        btnClear.addEventListener('click', () => {
+            inputArea.value = '';
+            generatedData = [];
+            renderTable();
+            inputArea.focus();
+            showToast('Lista limpiada');
+        });
+
+        // Cargar ejemplo variado
+        btnSample.addEventListener('click', () => {
+            inputArea.value = [
+                'García López, María',
+                'Juan Carlos Pérez Rodríguez',
+                'Antonio Del Moral Martínez',
+                'De la Cruz Martín, Ana',
+                'Sofía Fernández Gómez',
+                'Martínez Ruiz, Alejandro'
+            ].join('\n');
+            processStudents();
+            showToast('Ejemplo cargado');
+        });
+
+        // Alternar columna Nombre izquierda / derecha
         btnToggleNamePos.addEventListener('click', () => {
             nameColumnPosition = nameColumnPosition === 'left' ? 'right' : 'left';
             labelNamePos.textContent = nameColumnPosition === 'left' ? 'Nombre: Izquierda' : 'Nombre: Derecha';
@@ -488,6 +784,26 @@
                     showToast('No se pudo compartir el listado');
                 }
             }
+        });
+
+        // Botón de instalación de PWA
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            btnInstallPwa.classList.remove('hidden');
+            btnInstallPwa.classList.add('flex');
+        });
+
+        btnInstallPwa.addEventListener('click', async () => {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') {
+                btnInstallPwa.classList.add('hidden');
+                btnInstallPwa.classList.remove('flex');
+            }
+            deferredPrompt = null;
         });
 
         // Registro del Service Worker restringido estrictamente al ámbito /steamakers/
@@ -532,4 +848,6 @@
         } else if (swVersionChip) {
             swVersionChip.textContent = 'sin SW';
         }
-// ... existing code ... -->
+    </script>
+</body>
+</html>
