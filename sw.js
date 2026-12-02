@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v1.2';
 const CACHE_NAME = `tecdea-steamakers-users-pwa-${CACHE_VERSION}`;
 
 
